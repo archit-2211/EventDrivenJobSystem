@@ -1,0 +1,77 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: worker-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/jobs
+    username: jobs
+    password: jobs
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+    open-in-view: false
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: worker-group
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+app:
+  kafka:
+    listener:
+      concurrency: 4
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      jobProcessor:
+        failure-rate-threshold: 50
+        minimum-number-of-calls: 10
+        sliding-window-size: 20
+        wait-duration-in-open-state: 30s
+  retry:
+    instances:
+      jobProcessor:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+  ratelimiter:
+    instances:
+      jobProcessor:
+        limit-for-period: 100
+        limit-refresh-period: 1s
+        timeout-duration: 100ms
+  bulkhead:
+    instances:
+      jobProcessor:
+        max-concurrent-calls: 50
+        max-wait-duration: 10ms
+  timelimiter:
+    instances:
+      jobProcessor:
+        timeout-duration: 2s
+        cancel-running-future: true
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} correlationId=%X{correlationId} - %msg%n"
